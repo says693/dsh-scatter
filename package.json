@@ -1,7 +1,7 @@
 {
   "name": "dsh-prompt-scatter",
   "version": "0.2.0",
-  "description": "Prompt optimizer for the DSH composer: rewrite the draft with the session's current model, stream the result back into the input, or generate several candidates to pick from.",
+  "description": "Prompt optimizer for the DeepSeek Harness (DSH) composer: rewrite drafts with the session's current model, preview before replacing, and refine across multi-round version chains.",
   "type": "module",
   "license": "MIT",
   "author": "says693",
@@ -46,26 +46,31 @@
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-model-selection",
+        "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-session"
       ],
       "platform": "web"
     }
   },
+  "scripts": {
+    "test": "node --experimental-vm-modules --test scripts/requests.test.mjs scripts/compat.test.mjs"
+  },
   "dependencies": {
-    "@deepseek-ai/schemastery": "~3.18.4"
+    "@deepseek-ai/schemastery": "^3.18.4"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
   "engines": {
+    "dsh": ">=0.2.0-rc.2 <0.4.0-0",
     "node": ">=22.19.0"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.4",
-    "@deepseek-ai/dsh-llm": ">=0.1.7-rc.2",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "@deepseek-ai/dsh-llm": ">=0.1.7-rc.2 <0.4.0-0",
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
     "react": {
