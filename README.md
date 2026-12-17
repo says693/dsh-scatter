@@ -53,7 +53,7 @@ improve next, plus a box to write your own.
 
 ## Install
 
-Requires DSH kernel `>= 0.2.0-rc.2`.
+Supports DSH `>= 0.2.0-rc.2 < 0.4.0-0` (declared in `engines.dsh`, including `0.3.0-rc.2` / `0.3.0-rc.3`; note that DSH `0.3.0` itself requires Node.js `>= 24.22.3` or `>= 26.13.1`).
 
 After cloning this repository, install the checkout into a DSH profile:
 ```sh
@@ -94,8 +94,8 @@ validation.
 
 Multi-round state is kept in `sessionStorage` per session, so a page reload
 keeps the chain. It is cleared once the prompt is actually sent — detected as
-"the chat gained a message and the draft is empty" — because the chain belongs
-to the prompt that was just consumed.
+"the session transitions from idle to running while the draft is empty" —
+because the chain belongs to the prompt that was just consumed.
 
 ## How it works
 
@@ -267,7 +267,33 @@ Two behaviours worth knowing:
 
 ## Compatibility
 
-Built and verified against DSH `0.2.0-rc.2` on Windows.
+Originally built and verified live against DSH `0.2.0-rc.2` on Windows, and
+updated against upstream `deepseek-ai/deepseek-harness` `dsh-v0.3.0-rc.2`
+contracts:
+
+- **Manifest & peers (`package.json`)**: declares `engines.dsh: ">=0.2.0-rc.2 <0.4.0-0"`,
+  adds `@deepseek-ai/dsh-client-ui-renderer` to `dsh.client.inject`, accepts
+  React 18 and React 19 (`^18.2.0 || ^19.0.0`), Cordis `^4.0.4` (`4.2.x`),
+  `dsh-llm >=0.1.7-rc.2 <0.4.0-0`, and `@deepseek-ai/schemastery ^3.18.4` (`3.20.x`).
+- **Client bundle & isolation (`lib/client.js`)**: exports `meta.stylesheets`
+  for `ui-renderer`'s `DocumentStyles` (clean HMR/unload removal and native CSS
+  `@scope` isolation, with a legacy `<style>` fallback for `< 0.2.2-rc.2`),
+  requires `@deepseek-ai/dsh-client-ui-primitives/client` with a bare-specifier
+  fallback, portals all fixed overlays (hover panel, preview card, multi-round
+  panel) through `useDocumentPortal()`, reads layout bounds via
+  `useDocumentViewport()`, resolves `/api/*` requests through the mounted host
+  window for script-isolated realms, and fixes the missing `--dsw-alias-bg-l2`
+  token to `--dsw-alias-bg-layer-2`.
+- **Sessions & model selection**: enables continuable subagent sessions to match
+  `0.3.0` `ui-model-selection`, resolves display names by `(provider, model)`
+  pair, and guards `ModelDirectoryState.routable === false`. `useSession`
+  (`SessionSnapshot.running`) stays on `@deepseek-ai/dsh-client-ui-session` in
+  `0.3.0-rc.2`, so `@deepseek-ai/dsh-client-ui-session-status` is not required.
+
+Note: DSH `0.3.0-rc.2` compatibility is verified via upstream source/manifest
+inspection and automated unit/harness tests; end-to-end visual smoke testing
+inside a live DSH `0.3.0-rc.2` desktop/web runtime still requires a running
+`0.3.0-rc.2` host.
 
 This plugin implements a feature that previously existed only as a
 string-patch on a third-party WebUI bundle. It is written against the official
@@ -305,13 +331,16 @@ package.json           dsh.bundle / dsh.client declarations
 ```sh
 node scripts/sync-profile.mjs <profile-dir>          # copy into a profile
 node scripts/sync-profile.mjs <profile-dir> --check  # verify both copies match
-node --experimental-vm-modules --test scripts/requests.test.mjs
+npm test                                             # run host & 0.3.0 compat tests
 ```
 
-The request regression tests run the existing host modules with in-memory
-requests and a deterministic model double, plus one append-only rollback case.
-They need no installed DSH packages, network listener, or model API credentials.
-The CI workflow runs these tests and previews the npm package without publishing.
+The regression tests (`scripts/requests.test.mjs` and `scripts/compat.test.mjs`)
+exercise the host routes with in-memory requests and a deterministic model
+double, the append-only version rollback model, and the client bundle under a
+simulated `window.__ModuleLoader__` / `useDocumentPortal` / `useDocumentViewport`
+harness. They need no installed DSH packages, network listener, or model API
+credentials. The CI workflow runs these tests and previews the npm package
+without publishing.
 
 The client half inlines a copy of the version model because
 `window.__ModuleLoader__` only resolves modules registered in the boot graph —

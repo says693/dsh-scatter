@@ -28,7 +28,7 @@
 
 ## 安装
 
-需要 DSH 内核 `>= 0.2.0-rc.2`。
+支持 DSH `>= 0.2.0-rc.2 < 0.4.0-0`（在 `engines.dsh` 中声明，涵盖 `0.3.0-rc.2` / `0.3.0-rc.3`；注意 DSH `0.3.0` 宿主本身要求 Node.js `>= 24.22.3` 或 `>= 26.13.1`）。
 
 克隆本仓库后，把本地目录安装到目标 DSH profile：
 
@@ -219,7 +219,30 @@ bundle patch 里带一个 `config` 段，激活时按插件导出的 `Config`（
 
 ## 兼容性
 
-在 Windows 上针对 DSH `0.2.0-rc.2` 构建并验证。
+最初在 Windows 上针对 DSH `0.2.0-rc.2` 构建并实机验证，并已按上游
+`deepseek-ai/deepseek-harness` `dsh-v0.3.0-rc.2` 契约完成兼容适配：
+
+- **清单与依赖（`package.json`）**：声明 `engines.dsh: ">=0.2.0-rc.2 <0.4.0-0"`，
+  在 `dsh.client.inject` 中补充 `@deepseek-ai/dsh-client-ui-renderer`，兼容
+  React 18 / 19（`^18.2.0 || ^19.0.0`）、Cordis `^4.0.4`（`4.2.x`）、
+  `dsh-llm >=0.1.7-rc.2 <0.4.0-0` 与 `@deepseek-ai/schemastery ^3.18.4`（`3.20.x`）。
+- **浏览器产物与隔离（`lib/client.js`）**：导出 `meta.stylesheets` 供
+  `ui-renderer` 的 `DocumentStyles` 托管（支持热重载/卸载清理及原生 CSS `@scope`
+  隔离，并为 `< 0.2.2-rc.2` 保留 `<style>` 兜底）；优先引用
+  `@deepseek-ai/dsh-client-ui-primitives/client` 并保留旧版回退；所有固定浮层
+  （悬浮面板、预览卡、多轮面板）统一走 `useDocumentPortal()` 挂载并经由
+  `useDocumentViewport()` 计算视口边界；通过宿主文档窗口解析 `/api/*` 请求以兼容
+  script isolation iframe；将不存在的 `--dsw-alias-bg-l2` 令牌修正为
+  `--dsw-alias-bg-layer-2`。
+- **会话与模型选择**：对齐 `0.3.0` `ui-model-selection`，对可续聊子智能体会话开放入口，
+  按 `(provider, model)` 精确解析模型名称，并在 `ModelDirectoryState.routable === false`
+  时提前拦截报错。`useSession`（`SessionSnapshot.running`）在 `0.3.0-rc.2` 仍由
+  `@deepseek-ai/dsh-client-ui-session` 提供，不强依赖
+  `@deepseek-ai/dsh-client-ui-session-status`。
+
+说明：DSH `0.3.0-rc.2` 适配已通过上游源码/发布包核对及自动化单测与模拟挂载验证；
+真实 DSH `0.3.0-rc.2` 桌面/Web 宿主下的端到端视觉冒烟测试仍需在运行中的 `0.3.0-rc.2`
+环境内完成。
 
 这个插件的功能原先只以字符串补丁的形式存在于某个第三方 WebUI bundle 里。
 这里改为按官方 DSH 插件契约实现，所以能像其他 bundle 一样安装、升级、卸载。
@@ -255,10 +278,12 @@ package.json           dsh.bundle / dsh.client 声明
 ```sh
 node scripts/sync-profile.mjs <profile目录>          # 同步进 profile
 node scripts/sync-profile.mjs <profile目录> --check  # 检查两处是否一致
-node --experimental-vm-modules --test scripts/requests.test.mjs
+npm test                                             # 运行主机端与 0.3.0 兼容回归测试
 ```
 
-请求回归测试通过内存请求和确定性的模型替身执行现有主机端模块，另含一例只追加的回滚分叉验证。
+回归测试（`scripts/requests.test.mjs` 与 `scripts/compat.test.mjs`）通过内存请求、
+确定性模型替身、版本链回滚校验，以及模拟 `window.__ModuleLoader__` /
+`useDocumentPortal` / `useDocumentViewport` 的客户端测试夹具验证现有模块。
 不需要安装 DSH 包、监听网络端口或提供模型 API 凭据。
 GitHub Actions 会运行这些测试并预览打包内容，不会发布到 npm。
 
